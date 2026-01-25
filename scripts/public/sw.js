@@ -4,15 +4,15 @@ const NOTES_CACHE = 'notekeeper-notes-' + CACHE_VERSION;
 
 // App shell files to cache on install
 const STATIC_FILES = [
-  '/',
-  '/bootstrap.5.3.3.min.css',
-  '/bootstrap.5.3.3.min.js',
-  '/htmax.4.0.0.min.js',
-  '/app-notekeeper.js',
-  '/notes.css',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/manifest.json'
+  './',
+  './bootstrap.5.3.3.min.css',
+  './bootstrap.5.3.3.min.js',
+  './htmax.4.0.0.min.js',
+  './app-notekeeper.js',
+  './notes.css',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './manifest.json'
 ];
 
 // Install: cache static assets
