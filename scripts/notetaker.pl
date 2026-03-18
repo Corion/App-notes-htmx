@@ -2839,7 +2839,10 @@ Asset: <%= $l %><br />
   hx-get="<%= url_with( '/htmx-label-menu/' . $note->path ) %>"
   hx-target="find .dropdown-menu"
   >
-    <button type="button" class="btn btn-secondary dropdown-toggle hide-toggle"
+    <button
+      id="btn-dropdown-labels"
+      type="button"
+            class="btn btn-secondary dropdown-toggle hide-toggle"
             data-bs-toggle="dropdown"
             aria-expanded="false"
             aria-haspopup="true"
