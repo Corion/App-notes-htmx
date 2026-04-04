@@ -8,6 +8,7 @@ const STATIC_FILES = [
   './bootstrap.5.3.3.min.css',
   './bootstrap.5.3.3.min.js',
   './htmax.4.0.0.min.js',
+  './Sortable-1.15.7.min.js',
   './app-notekeeper.js',
   './notes.css',
   './icons/icon-192.png',
