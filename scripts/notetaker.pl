@@ -39,6 +39,7 @@ use Date::Period::Human;
 use File::Find;
 use Archive::Zip;
 
+use String::FuzzyMatch;
 app->static->with_roles('+Compressed');
 plugin 'DefaultHelpers';
 plugin 'HTMX';
@@ -729,6 +730,7 @@ sub display_note( $c, $note ) {
     delete $shared_with{ $session->username };
     $c->stash( all_users => \@users );
     $c->stash( shared_with => \%shared_with );
+    $c->stash( fuzzymatch => $session->fuzzyfilter );
 
     my $last_modified = $note->frontmatter->{'content-edited'};
     if( $last_modified ) {
@@ -1590,6 +1592,7 @@ sub edit_labels( $c, $inline ) {
     $c->stash( all_labels => $session->all_labels( $filter ));
     $c->stash( note => $note );
     $c->stash( label_filter => $filter );
+    $c->stash( fuzzymatch => $session->fuzzyfilter );
     $c->stash( oob => $inline );
 
     if( $inline ) {
@@ -1619,6 +1622,8 @@ sub update_labels( $c, $inline=0 ) {
     if( $inline ) {
         $c->stash( note => $note );
         $c->stash( all_labels => $session->all_labels );
+        $c->stash( label_filter => undef );
+        $c->stash( fuzzymatch => undef );
         $c->render('edit-labels');
 
     } else {
@@ -1655,6 +1660,7 @@ sub add_label( $c, $inline ) {
     if( $inline ) {
         $c->stash( all_labels => $session->all_labels );
         $c->stash( label_filter => undef );
+        $c->stash( fuzzyfilter => undef );
         $c->render('edit-labels');
 
     } else {
@@ -2782,7 +2788,7 @@ Asset: <%= $l %><br />
 %=include('attach-audio', note => $note, field_name => 'audio' );
     </div>
     <div id="action-labels">
-%= include 'menu-edit-labels', note => $note, all_labels => $all_labels, label_filter => ''
+%= include 'menu-edit-labels', note => $note, all_labels => $all_labels, label_filter => '', fuzzymatch => $fuzzymatch
     </div>
     <div id="action-copy">
         <form action="<%= url_for('/copy/' . $note->path ) %>" method="POST"
@@ -3004,7 +3010,7 @@ Asset: <%= $l %><br />
     </button>
 
     <div class="dropdown-menu">
-%=include 'filter-edit-labels', note => $note, label_filter => $label_filter
+%=include 'filter-edit-labels', note => $note, label_filter => $label_filter, fuzzymatch => $fuzzymatch
     </div>
 </div>
 
@@ -3038,7 +3044,7 @@ Asset: <%= $l %><br />
         <button class="nojs btn btn-default">Filter</button>
     </div>
 </form>
-%=include 'edit-labels', note => $note, new_name => $label_filter, all_labels => $all_labels
+%=include 'edit-labels', note => $note, new_name => $label_filter, all_labels => $all_labels, fuzzymatch => $fuzzymatch
 </div>
 
 @@edit-labels.html.ep
@@ -3052,6 +3058,7 @@ Asset: <%= $l %><br />
 % my $labels = $note->labels;
 % my %is_set = $labels->as_set->%*;
 % for my $label ($all_labels->labels->@*) {
+%   my $vis_html = $fuzzymatch ? $fuzzymatch->highlight( $label_filter, $label ) : xml_escape($label);
 %   my $name = "label-" . $idx++;
     <span class="edit-label dropdown-item">
     <input type="checkbox" name="<%= $name %>"
@@ -3063,7 +3070,7 @@ Asset: <%= $l %><br />
            hx-target="this"
            <%== exists $is_set{ fc($label) } ? 'checked' : ''%>
     />
-    <label for="<%= $name %>" style="width: 100%"><%= $label %> &#x1F3F7;</label>
+    <label for="<%= $name %>" style="width: 100%"><%== $vis_html %> &#x1F3F7;</label>
     </span>
 %   $idx++;
 %   delete $is_set{ fc($label) }; # so we know that we don't need to keep this value

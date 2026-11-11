@@ -8,6 +8,8 @@ use File::Basename;
 use Time::Local 'timelocal';
 use Date::Period::Human;
 use App::Notetaker::Utils 'timestamp';
+use String::FuzzyMatch;
+use Mojo::Util 'xml_escape';
 
 has 'username' => (
     is => 'ro',
@@ -110,6 +112,17 @@ has 'editor' => (
     default => 'html',
 );
 
+has 'fuzzyfilter' => (
+    is => 'ro',
+    default => sub {
+        String::FuzzyMatch->new(
+            highlight_cb => sub ( $match ) {
+                return "<b>" . xml_escape($match) . "</b>",
+            }
+        ),
+    },
+);
+
 sub init( $self, $document_directory = $self->document_directory ) {
     mkdir $self->document_directory . "/deleted"; # so we can always (un)delete notes
     mkdir $self->document_directory . "/attachments"; # so we can always attach media
@@ -147,7 +160,8 @@ sub tempnote($self) {
 
 sub all_labels( $self, $filter=undef ) {
     my $all_labels = App::Notetaker::LabelSet->new();
-    $all_labels->add( grep { defined $filter ? /\Q$filter/i : 1 } $self->labels->labels->@* );
+    my $labels = $self->fuzzyfilter->filter($filter, $self->labels->labels);
+    $all_labels->add( $labels->@* );
     return $all_labels
 }
 
