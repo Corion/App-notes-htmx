@@ -3006,7 +3006,7 @@ Asset: <%= $l %><br />
             aria-expanded="false"
             aria-haspopup="true"
             data-bs-auto-close="outside"
-      ><span>Manage labels</span>
+      ><span>Labels</span>
     </button>
 
     <div class="dropdown-menu">
