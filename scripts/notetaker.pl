@@ -2908,11 +2908,9 @@ Asset: <%= $l %><br />
 % } else {
     <a class="editable"
        href="<%= url_for( "/edit-$field_name/" . $note->path ) %>"
-%#     if( !$reload ) {
        hx-get="<%= url_for( "/htmx-edit-$field_name/" . $note->path ) %>"
        hx-target="closest div"
        hx-swap="innerHTML"
-%#     }
     ><%= $field_name %></a>
 % }
 </div>
