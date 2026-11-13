@@ -2586,7 +2586,7 @@ htmx.on("htmx:syntax:error", (elt) => { console.log("htmx.syntax.error",elt)});
     </div>
 </div>
 
-@@note-pinned.html.ep
+@@ note-pinned.html.ep
     <div class="pin-location">
 % if( $note->frontmatter->{pinned} ) {
     <form method="POST" action="<%= url_with('/unpin/'.$note->path) %>"
