@@ -3055,7 +3055,10 @@ Asset: <%= $l %><br />
 % my $idx=1;
 % my $labels = $note->labels;
 % my %is_set = $labels->as_set->%*;
-% for my $label ($all_labels->labels->@*) {
+%# XXX maybe use a non-diacritic comparator here instead of fc() ?
+% for my $label (sort {    exists $is_set{ fc($b) } <=> exists $is_set{ fc($a) }
+%                       || fc($a) cmp fc($b)
+%                     } $all_labels->labels->@*) {
 %   my $vis_html = $fuzzymatch ? $fuzzymatch->highlight( $label_filter, $label ) : xml_escape($label);
 %   my $name = "label-" . $idx++;
     <span class="edit-label dropdown-item">
