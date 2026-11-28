@@ -648,24 +648,6 @@ function setupApp() {
     window.addEventListener('offline', updateOnlineStatus);
     updateOnlineStatus();
 
-    // Hide all nodes that have the 'nojs' class
-    const sheet = window.document.styleSheets[1];
-    let removeRules = [];
-    let index = 0;
-    for (let r of sheet.cssRules) {
-        if( r.selectorText === '.nojs' ) {
-            r.style.display = 'none';
-
-        } else if( r.selectorText === '.jsonly' ) {
-            // Reverse order so we can delete without shifting the array indices
-            removeRules.unshift( index );
-        }
-        index++;
-    };
-
-    for (let i of removeRules ) {
-        sheet.removeRule(i);
-    }
     setupPage();
 }
 

@@ -1,14 +1,12 @@
-/* This could be redone as
-   https://developer.mozilla.org/en-US/docs/Web/CSS/@media/scripting
-*/
-.nojs {
-    /* we will add rules using JS to this later to hide such elements */
+/* Handling Javascript enabled / disabled */
+@media (scripting: none) {
+    .jsonly { display: none };
 }
 
-.jsonly {
-    /* we will remove these rules using JS to this later to show such elements */
-    display: none;
+@media (scripting: enabled) {
+    .nojs { display: none };
 }
+
 
 nav {
     display: flex;
