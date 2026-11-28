@@ -21,6 +21,7 @@ use Text::Unidecode 'unidecode';
 
 use Crypt::Passphrase;
 use Crypt::Passphrase::Argon2;
+use Crypt::URandom 'urandom';
 
 use App::Notetaker::Document;
 use App::Notetaker::Session;
@@ -1148,7 +1149,7 @@ sub share_note( $c, $inline=0 ) {
     my $fn = $c->param('fn');
     my $note = find_note( $session, $fn );
 
-    my $user_share_fn = Mojo::File->new( $session->document_directory . "/" . $fn )->to_abs;
+    my $user_share_fn = Mojo::File->new( $session->clean_filename( $fn ) )->to_abs;
     if( -l $user_share_fn ) {
         # If it is a symlink, we can't share it further, or edit the sharing
         $c->redirect_to( $c->url_for('/note/') . $fn);
@@ -1791,6 +1792,23 @@ app->hook(
 # multiple Mojolicious apps without their cookies interfering
 app->sessions->cookie_name('notekeeper-session');
 # app->sessions->secure(1); # we only want this for production...
+
+# Session cookies must be signed with a real secret, not the forgeable
+# Mojolicious default; keep it stable across restarts (NOTES_SESSION_SECRET
+# overrides, otherwise a random secret is generated once and persisted)
+my $session_secret = $ENV{ NOTES_SESSION_SECRET };
+if( ! length( $session_secret // '' )) {
+    my $secret_file = Mojo::File->new( "$user_directory/.session_secret" );
+    $session_secret = eval { $secret_file->slurp } // '';
+    $session_secret =~ s!\s+\z!!;
+    if( ! length $session_secret ) {
+        Mojo::File->new( $user_directory )->make_path;
+        $session_secret = unpack 'H*', urandom( 32 );
+        $secret_file->spew( $session_secret );
+        chmod 0600, "$secret_file";
+    }
+}
+app->secrets([ $session_secret ]);
 
 # If we are behind a reverse proxy, prepend our path
 if ( my $path = $ENV{MOJO_REVERSE_PROXY} ) {

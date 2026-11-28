@@ -75,8 +75,16 @@ sub documents( $self, %options ) {
 sub clean_filename( $self, $fn ) {
     # Sanitize filename; maybe we want Text::CleanFragment?!
     $fn =~ s![\x00-\x1f]! !g;
-    $fn =~ s!\\/!!g;
-    return join "/", $self->document_directory, $fn
+    $fn =~ s!\\!/!g;
+    my @parts;
+    for my $part (split m!/!, $fn) {
+        if( $part eq '..' ) {
+            pop @parts if @parts;
+        } elsif( length $part and $part ne '.' ) {
+            push @parts, $part;
+        }
+    }
+    return join "/", $self->document_directory, @parts
 }
 
 sub tempnote($self) {
