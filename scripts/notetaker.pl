@@ -150,7 +150,7 @@ sub fetch_filter( $c, $created_buckets ) {
         maybe include       => (@include ? \@include : () ),
     };
     if( $filter->{color} ) {
-        $filter->{color}->@* = grep { /\A#[0-9a-f]{6}\z/ }
+        $filter->{color}->@* = grep { defined sanitize_color( $_ ) }
                                     $filter->{color}->@*
                                     ;
     }
@@ -304,7 +304,7 @@ sub render_notes($c, $view, $session ) {
     # Now that we have the templates, we can assign colors to the labels:
     my %tag_colors;
     for my $n (@templates) {
-        my $c = $n->frontmatter->{color};
+        my $c = sanitize_color( $n->frontmatter->{color} );
         if( $c ) {
             $tag_colors{ $_ }->{ $c } = 1
                 for $n->labels->labels->@*;
@@ -836,7 +836,7 @@ any  '/new' => sub( $c ) {
 
     if( my $c = $c->param('color')) {
         $note //= find_note( $session, $fn );
-        $note->frontmatter->{color} = $c;
+        $note->frontmatter->{color} = sanitize_color( $c );
         $changed = 1;
     }
     if( my $labels = $c->every_param('label')) {
@@ -1336,7 +1336,7 @@ sub edit_color_field( $c, $note, $field_name ) {
     my $session = get_session( $c );
     $c->stash( note => $note );
     $c->stash( field_name => $field_name );
-    $c->stash( value => $note->frontmatter->{ $field_name } );
+    $c->stash( value => sanitize_color( $note->frontmatter->{ $field_name } ) );
     $c->render('edit-color');
 }
 
@@ -1380,6 +1380,10 @@ sub edit_note_color( $c ) {
     edit_color_field( $c, $note, 'color' );
 }
 
+sub sanitize_color( $color ) {
+    return $color =~ /\A#[0-9a-f]{6}\z/ ? $color : undef
+}
+
 sub contrast_bw( $color ) {
     # UTI-BT.601
     my @weights = (.30,.59,.11);
@@ -1396,6 +1400,7 @@ sub contrast_bw( $color ) {
 }
 
 sub light_dark( $color ) {
+    $color = sanitize_color( $color ) // '#cccccc';
     my $darkened = '#' . join '',
                  map { sprintf "%02x", $_ }
                  # maybe do weighted scaling with @weights?
@@ -1413,7 +1418,7 @@ sub update_note_color( $c, $autosave=0 ) {
     my $color = $c->param('color');
 
     my $note = find_or_create_note( $session, $fn );
-    $note->frontmatter->{color} = $color;
+    $note->frontmatter->{color} = sanitize_color( $color );
     $note->save_to( $session->clean_filename( $fn ));
 
     if( $autosave ) {
@@ -1790,7 +1795,7 @@ sub stash_filter( $c, $filter ) {
     # This is not really the filter anymore...
     $c->stash( all_labels => $session->labels );
     $c->stash( all_types  => [] );
-    $c->stash( all_colors => [sort { fc($a) cmp fc($b) } keys $session->colors->%*] );
+    $c->stash( all_colors => [sort { fc($a) cmp fc($b) } grep { defined } map { sanitize_color( $_ ) } keys $session->colors->%*] );
     $c->stash( all_created_buckets => $session->created_buckets );
 }
 
@@ -2173,6 +2178,9 @@ app->helper(
 );
 app->helper(
     light_dark => sub($self,$color){ light_dark( $color ) },
+);
+app->helper(
+    sanitize_color => sub($self,$color){ sanitize_color( $color ) },
 );
 app->helper(
     clean_fragment => sub($self,$fn){ clean_fragment($fn) },
@@ -2948,7 +2956,7 @@ Asset: <%= $l %><br />
     hx-post="<%= url_for( "/edit-color/" . $note->path ) %>"
     hx-trigger="change"
 >
-  <input type="color" list="presetColors" value="<%= $value %>" name="color" id="edit-<%= $field_name %>"
+  <input type="color" list="presetColors" value="<%= sanitize_color( $value ) // '' %>" name="color" id="edit-<%= $field_name %>"
   >
   <datalist id="presetColors">
     <option>#ff0000</option>
