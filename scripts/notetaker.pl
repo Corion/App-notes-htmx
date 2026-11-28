@@ -882,8 +882,7 @@ any  '/new' => sub( $c ) {
     $c->redirect_to( $c->url_for("/note/$fn"));
 };
 
-# Yaah, this should be POST, but I'm lazy
-get '/assign-template/*fn' => \&assign_template;
+post '/assign-template/*fn' => \&assign_template;
 
 get  '/note/attachments/*fn' => \&serve_attachment;
 
@@ -1665,8 +1664,7 @@ sub add_label( $c, $inline ) {
         $c->render('edit-labels');
 
     } else {
-        $c->stash(prev_label => $label );
-        $c->render('display-create-label');
+        $c->redirect_to( $c->url_for('/note/' . $fn ));
     }
 }
 
@@ -1687,10 +1685,7 @@ sub delete_label( $c, $inline ) {
         $c->render('display-labels');
 
     } else {
-        # Simply reload the last URL ... except that we need this to be
-        # passed in by the client ...
-        warn $c->htmx->req->current_url;
-        $c->redirect_to( $c->htmx->req->current_url );
+        $c->redirect_to( $c->url_for('/note/' . $fn ));
     }
 }
 
@@ -2044,10 +2039,10 @@ get  '/htmx-edit-labels/*fn' => sub( $c ) { edit_labels( $c, 1 ) };
 post '/update-labels/*fn' => sub( $c ) { update_labels( $c, 0 ); };
 post '/htmx-update-labels/*fn' => sub( $c ) { update_labels( $c, 1 ); };
 get  '/create-label/*fn' => \&create_label;
-get  '/add-label/*fn' => sub($c) { add_label($c, 0 ); };
+post '/add-label/*fn' => sub($c) { add_label($c, 0 ); };
 post '/htmx-add-label/*fn' => sub($c) { add_label( $c, 1 ); };
-get  '/delete-label/*fn' => sub( $c ) { delete_label( $c, 0 ); };
-get  '/htmx-delete-label/*fn' => sub( $c ) { delete_label( $c, 1 ); };
+post '/delete-label/*fn' => sub( $c ) { delete_label( $c, 0 ); };
+post '/htmx-delete-label/*fn' => sub( $c ) { delete_label( $c, 1 ); };
 post '/modify-labels/*fn' => sub( $c ) { modify_labels( $c, 1 ); };
 get  '/select-filter' => \&select_filter;
 
@@ -2058,7 +2053,7 @@ post '/htmx-edit-share/*fn' => sub( $c ) { edit_share( $c, 1 ) };
 
 # Fragments
 get  '/link-preview/*fn' => sub( $c ) { link_preview( $c, 1 ) };
-get  '/link-delete/*fn' => \&link_delete;
+post '/link-delete/*fn' => \&link_delete;
 
 post '/pin/*fn'   => sub($c) { update_pinned( $c, 1, 0 ) };
 post '/unpin/*fn' => sub($c) { update_pinned( $c, 0, 0 ) };
@@ -2642,12 +2637,12 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
     % next if $l->{hidden};
     % if( ($l->{status} //'') eq 'done' ) {
 <%== $l->{preview} // '' %>
-%# XXX this should be a POST thing instead ...
-        <a href="<%= url_with("/link-delete/". $note->path)->query(id=>$l->{id}) %>"
-           hx-target="#link-preview"
-           hx-swap="outerHTML"
-           hx-get="<%= url_with("/link-delete/". $note->path)->query(id=>$l->{id}) %>"
-        >x</a>
+        <form method="POST"
+            action="<%= url_for("/link-delete/". $note->path )->query(id=>$l->{id}) %>"
+            hx-post="<%= url_with("/link-delete/". $note->path)->query(id=>$l->{id}) %>"
+            hx-target="#link-preview"
+            hx-swap="outerHTML"
+        ><button type="submit">x</button></form>
     % } else {
         <div class="link-preview">
         <!-- This should be a 'domain'-style link-->
@@ -2674,9 +2669,9 @@ Asset: <%= $l %><br />
 % for my $template ($templates->@*) {
 %     my $title = $template->title || '(untitled)';
       <li>
-        <a class="dropdown-item"
-            href="<%= url_with( '/assign-template/'.$note->path )->query( template => $template->filename ) %>"
-        ><%= $title %></a>
+        <form method="POST"
+            action="<%= url_for( '/assign-template/'.$note->path )->query( template => $template->filename ) %>"
+        ><button type="submit" class="dropdown-item"><%= $title %></button></form>
       </li>
 % }
     </ul>
@@ -2982,13 +2977,12 @@ Asset: <%= $l %><br />
     >
 %     for my $label ($labels->labels->@*) {
     <div class="label badge rounded-pill bg-secondary" ><%= $label %>
-%# Yeah, this should be a FORM, but I can't get it to play nice with Bootstrap
-    <a class="delete-label"
-        href="<%= url_with('/delete-label/' . $note->path)->query(delete=> $label) %>"
-        hx-get="<%= url_with('/htmx-delete-label/' . $note->path)->query(delete=> $label) %>"
+    <form method="POST"
+        action="<%= url_for('/delete-label/' . $note->path)->query(delete=> $label) %>"
+        hx-post="<%= url_with('/htmx-delete-label/' . $note->path)->query(delete=> $label) %>"
     >
-        &#10006;
-    </a>
+        <button type="submit" class="delete-label">&#10006;</button>
+    </form>
     </div>
 % }
     </div>
@@ -3096,10 +3090,10 @@ Asset: <%= $l %><br />
   <!-- Here, we also need a non-JS solution ... -->
 % if( defined $new_name and length($new_name)) {
 %    my $url = url_for("/add-label/" . $note->path )->query( "new-label" => $new_name );
-<a id="create-label" href="<%= $url %>"
+<form id="create-label" method="POST" action="<%= $url %>"
    hx-post="<%= url_for("/htmx-add-label/" . $note->path )->query( "new-label" => $new_name ); %>"
    hx-swap="outerHTML"
->+ Create '<%= $new_name %>'</a>
+><button type="submit">+ Create '<%= $new_name %>'</button></form>
 % }
 
 @@create-label.html.ep
