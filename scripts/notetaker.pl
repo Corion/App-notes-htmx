@@ -3061,6 +3061,7 @@ Asset: <%= $l %><br />
 % for my $label (sort {    exists $is_set{ fc($b) } <=> exists $is_set{ fc($a) }
 %                       || fc($a) cmp fc($b)
 %                     } $all_labels->labels->@*) {
+%   use Mojo::Util 'xml_escape';
 %   my $vis_html = $fuzzymatch ? $fuzzymatch->highlight( $label_filter, $label ) : xml_escape($label);
 %   my $name = "label-" . $idx++;
     <span class="edit-label dropdown-item">
