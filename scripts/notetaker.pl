@@ -2470,6 +2470,8 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
 % } elsif( $type eq 'note' ) {
 % my $id = for_id( clean_fragment($note->path) =~ s/\.markdown$//r);
     <div class="nav-item"><a href="<%= url_for( "/" )->fragment("note-$id") %>"
+            hx-get="<%= url_for( "/" )->fragment("note-$id") %>"
+            hx-target="#body"
             hx-trigger="click, keyup[key=='Escape'] from:body"
         ><span class="rounded-circle fs-3">&#x2715;</span></a>
     </div>
