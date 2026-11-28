@@ -122,9 +122,9 @@ function updateToolbar() {
     for (let a of textAttrs) {
         const el = document.getElementById(`btn-${a}`);
         if( state[a]) {
-            htmx.addClass(el, 'toolbar-active');
+            el.classList.add('toolbar-active');
         } else {
-            htmx.removeClass(el, 'toolbar-active');
+            el.classList.remove('toolbar-active');
         }
     }
 }
@@ -608,7 +608,7 @@ function setupApp() {
 
 function setupPage() {
     // Setup for each page
-    htmx.on("htmx:afterSettle", scrollToFragment);
+    htmx.on("htmx:after:settle", scrollToFragment);
 
     const singleNote = htmx.find('.note-container');
     const noteList   = htmx.find('#documents');
@@ -617,7 +617,8 @@ function setupPage() {
         document.onkeydown = hotkeyHandlerNote;
 
         let uploadArea = htmx.find('.note-container');
-        if( uploadArea ) {
+        if( uploadArea && ! uploadArea.dataset.uploadWired ) {
+            uploadArea.dataset.uploadWired = '1';
             uploadArea.addEventListener("drop", (e) => dropHandler("#form-attach-file",e));
 
             // stop weird behaviour if dropping the file elsewhere:
@@ -664,7 +665,8 @@ function setupPage() {
         document.onkeydown = hotkeyHandlerDocuments;
 
         let globalUploadArea = htmx.find('.documents');
-        if( globalUploadArea ) {
+        if( globalUploadArea && ! globalUploadArea.dataset.uploadWired ) {
+            globalUploadArea.dataset.uploadWired = '1';
             globalUploadArea.addEventListener("drop", (e) => dropHandler("#form-new-note",e));
 
             // stop weird behaviour if dropping the file elsewhere:
@@ -682,9 +684,9 @@ function setupPage() {
 function toggleEnlarge(id) {
     const el = document.getElementById(id);
     const content = htmx.find(el, '.content');
-    htmx.toggleClass(content, 'expanded-content');
+    content.classList.toggle('expanded-content');
 }
 
 htmx.onLoad((elt) => { if( elt === document.body ) setupApp() });
-htmx.on('htmx:afterSettle', (elt) => { setupPage() });
+htmx.on('htmx:after:settle', (elt) => { setupPage() });
 

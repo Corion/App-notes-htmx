@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const STATIC_CACHE = 'notekeeper-static-' + CACHE_VERSION;
 const NOTES_CACHE = 'notekeeper-notes-' + CACHE_VERSION;
 
@@ -7,11 +7,7 @@ const STATIC_FILES = [
   '/',
   '/bootstrap.5.3.3.min.css',
   '/bootstrap.5.3.3.min.js',
-  '/htmx.2.0.7.min.js',
-  '/ws.2.0.1.js',
-  '/debug.2.0.1.js',
-  '/loading-states.2.0.1.js',
-  '/morphdom-esm.2.7.4.js',
+  '/htmax.4.0.0.min.js',
   '/app-notekeeper.js',
   '/notes.css',
   '/icons/icon-192.png',

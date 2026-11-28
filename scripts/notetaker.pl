@@ -2015,7 +2015,6 @@ sub as_html( $base, $doc, %options ) {
 
 __DATA__
 @@ htmx-header.html.ep
-<meta htmx.config.allowScriptTags="true">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
 <link rel="manifest" href="<%= url_for('/manifest.json') %>">
 <meta name="theme-color" content="#fbbf24">
@@ -2023,19 +2022,8 @@ __DATA__
 <link rel="stylesheet" href="<%= url_for( "/bootstrap.5.3.3.min.css" ) %>" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
 <link rel="stylesheet" href="<%= url_for( "/notes.css" )%>" />
 <script src="<%= url_for( "/bootstrap.5.3.3.min.js")%>"></script>
-<script src="<%= url_for( "/htmx.2.0.7.min.js")%>"></script>
-<script src="<%= url_for( "/ws.2.0.1.js")%>"></script>
-<script src="<%= url_for( "/debug.2.0.1.js")%>"></script>
-<script src="<%= url_for( "/loading-states.2.0.1.js")%>"></script>
-<script type="module" src="<%= url_for( "/morphdom-esm.2.7.4.js")%>"></script>
+<script src="<%= url_for( "/htmax.4.0.0.min.js")%>"></script>
 <script src="<%= url_for( "/app-notekeeper.js" )%>"></script>
-<script>
-//htmx.logAll();
-
-// Hack to show us what element caused the syntax error
-// We still don't know what attribute, but that's close enough
-htmx.on("htmx:syntax:error", (elt) => { console.log("htmx.syntax.error",elt)});
-</script>
 <script>
 // Register service worker for PWA
 if ('serviceWorker' in navigator) {
@@ -2067,8 +2055,7 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
 <body
     hx-boost="true"
     id="body"
-    hx-ext="morphdom-swap"
-    hx-swap="morphdom"
+    hx-swap="innerMorph"
 >
 %=include('navbar', type => 'documents', colors => $all_colors, labels => $all_labels, show_filter => $show_filter, note => undef, editor => undef, all_users => undef, shared_with => undef, );
 <div class="container-fluid" id="container">
@@ -2098,6 +2085,7 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
             enctype='multipart/form-data'
             hx-trigger="change"
             id="form-new-note"
+            hx-post="<%= url_for( "/new" ) %>"
         >
             <label for="upload-image-new">&#128247;</label>
             <input id="upload-image-new" type="file" accept="image/*"
@@ -2205,8 +2193,7 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
 <body
     hx-boost="true"
     id="body"
-    hx-ext="morphdom-swap"
-    hx-swap="morphdom"
+    hx-swap="innerMorph"
 >
 %=include('navbar', type => 'documents', colors => $all_colors, labels => $all_labels, show_filter => $show_filter, note => undef, editor => undef, all_users => undef, shared_with => undef, );
 <div class="container-fluid" id="container">
@@ -2476,8 +2463,7 @@ Asset: <%= $l %><br />
 <body
     hx-boost="true"
     id="body"
-    hx-ext="morphdom-swap"
-    hx-swap="morphdom"
+    hx-swap="innerMorph"
 >
 %=include('navbar', type => 'note', show_filter => $show_filter );
 
@@ -2528,6 +2514,7 @@ Asset: <%= $l %><br />
     <div id="action-attach-image">
         <form action="<%= url_for( "/upload-image/" . $note->path ) %>" method="POST"
             enctype='multipart/form-data'
+            hx-post="<%= url_for( "/upload-image/" . $note->path ) %>"
             hx-trigger="change"
         >
             <label for="upload-image">&#128247;</label>
@@ -2650,8 +2637,7 @@ Asset: <%= $l %><br />
 <body
     hx-boost="true"
     id="body"
-    hx-ext="morphdom-swap"
-    hx-swap="morphdom"
+    hx-swap="innerMorph"
 >
   <main class="container" id="container" hx-history-elt>
       <h1>Log into notekeeper</h1>
@@ -2694,6 +2680,7 @@ Asset: <%= $l %><br />
 
 @@edit-text.html.ep
 <form id="edit-text-<%= $field_name %>" action="<%= url_for( "/edit-$field_name/" . $note->path ) %>" method="POST"
+    hx-post="<%= url_for( "/edit-$field_name/" . $note->path ) %>"
 % if( $field_properties->{ reload } ) {
     hx-trigger="blur from:#note-input-text-<%= $field_name %> changed"
 % } else {
@@ -2718,19 +2705,13 @@ Asset: <%= $l %><br />
     >
         <input id="upload-audio" type="file" accept="audio/*" name="<%= $field_name %>" />
         <button type="submit" id="do-upload">Upload</button>
-        <progress id='progress' value='0' max='100'></progress>
     </form>
-    <script>
-        htmx.on('#form-audio-upload', 'htmx:xhr:progress', function(evt) {
-          htmx.find('#progress').setAttribute('value', evt.detail.loaded/evt.detail.total * 100)
-        });
-    </script>
 </div>
 
 @@edit-color.html.ep
 <form action="<%= url_for( "/edit-color/" . $note->path ) %>" method="POST"
     id="form-edit-color"
-    hx-disinherit="*"
+    hx-post="<%= url_for( "/edit-color/" . $note->path ) %>"
     hx-trigger="change"
 >
   <input type="color" list="presetColors" value="<%= $value %>" name="color" id="edit-<%= $field_name %>"
@@ -2777,7 +2758,6 @@ Asset: <%= $l %><br />
 <div class="dropup" id="dropdown-labels" hx-trigger="show.bs.dropdown"
   hx-get="<%= url_with( '/htmx-label-menu/' . $note->path ) %>"
   hx-target="find .dropdown-menu"
-  hx-disinherit="hx-target"
   >
     <button type="button" class="btn btn-secondary dropdown-toggle hide-toggle"
             data-bs-toggle="dropdown"
@@ -2891,7 +2871,6 @@ Asset: <%= $l %><br />
 <div id="dropdown-share" hx-trigger="show.bs.dropdown"
   hx-get="<%= url_with( '/htmx-share-menu/' . $note->path ) %>"
   hx-target="find .dropdown-menu"
-  hx-disinherit="hx-target"
   >
     <button type="button" class="btn btn-secondary dropdown dropdown-toggle hide-toggle"
             data-bs-toggle="dropdown"
@@ -2985,7 +2964,6 @@ Asset: <%= $l %><br />
 % if ( keys $filter->%* ) {
             <a class="btn btn-white border-start-0 border" type="button"
             href="<%= url_for('/')->query('show-filter'=>1)->query({ q => undef }) %>"
-            hx-disinherit="*"
             hx-target="#body"
             >x</a>
 % }
@@ -2997,7 +2975,6 @@ Asset: <%= $l %><br />
 <h2>Types</h2>
 %    for my $t ($types->@*) {
     <a href="<%= url_with('/')->query({ type => $t }) %>"
-       hx-disinherit="*"
        hx-target="#body"
        hx-get="<%= url_with('/')->query({ type => $t }) %>"
     ><%= $t %></a>
