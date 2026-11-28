@@ -2440,6 +2440,7 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
     <div class="nav-item"><a href="<%= url_for( "/" )%>"
 % if( $show_filter ) {
     hx-trigger="click, keyup[key=='Escape'] from:body"
+    hx-get="<%= url_for( "/" )%>"
 % }
 >index</a></div>
     <div class="nav-item">
@@ -3197,6 +3198,7 @@ Asset: <%= $l %><br />
 <div id="form-filter-2">
       <form id="form-filter-instant" method="GET" action="<%= url_for( "/" ) %>"
             hx-target="#body"
+            hx-get="<%= url_for( "/" ) %>"
             hx-trigger="change delay:200ms changed, input from:input delay:200ms changed, keyup[key=='Enter']"
       >
       <input type="hidden" name="show-filter" value="1" />
