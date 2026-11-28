@@ -1487,14 +1487,15 @@ sub update_note_title( $c, $autosave=0 ) {
         $note->path( $final_name );
     }
 
-    #if( $autosave ) {
-    #    warn "Redirecting to editor with (new?) name '$fn'";
-    #    $c->redirect_to($c->url_for('/edit-title/') . $fn );
-    #
-    #} else {
-        warn "Redirecting to (new?) name '$fn'";
-        $c->redirect_to($c->url_for('/note/'. $fn ));
-    #}
+    my $target = $c->url_for("/note/$fn");
+    warn "Redirecting to (new?) name '$fn'";
+    if( $c->is_htmx_request ) {
+        $c->htmx->res->replace_url($target);
+        display_note( $c, $note );
+
+    } else {
+        $c = $c->redirect_to($target);
+    }
 }
 
 sub attach_file_impl( $session, $note, $file, $markdown ) {
@@ -2916,6 +2917,7 @@ Asset: <%= $l %><br />
     hx-post="<%= url_for( "/edit-$field_name/" . $note->path ) %>"
 % if( $field_properties->{ reload } ) {
     hx-trigger="blur from:#note-input-text-<%= $field_name %> changed"
+    hx-target="body"
 % } else {
     hx-swap="outerHTML"
 % }
