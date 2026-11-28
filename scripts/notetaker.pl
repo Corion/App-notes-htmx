@@ -2254,10 +2254,6 @@ if ('serviceWorker' in navigator) {
 window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
   || window.navigator.standalone === true;
 //htmx.logAll();
-
-// Hack to show us what element caused the syntax error
-// We still don't know what attribute, but that's close enough
-htmx.on("htmx:syntax:error", (elt) => { console.log("htmx.syntax.error",elt)});
 </script>
 
 @@ index.html.ep
