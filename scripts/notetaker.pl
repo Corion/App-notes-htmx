@@ -4,6 +4,8 @@ use Carp 'croak';
 use Mojolicious::Lite '-signatures';
 use experimental 'try';
 use Text::FrontMatter::YAML;
+use Mojo::DOM;
+use Mojo::Util 'xml_escape';
 use Mojo::File;
 use File::Temp;
 use File::Basename 'basename';
@@ -1384,6 +1386,46 @@ sub sanitize_color( $color ) {
     return $color =~ /\A#[0-9a-f]{6}\z/ ? $color : undef
 }
 
+my %safe_tags = map { $_ => 1 } qw(div a img);
+my %safe_attrs = map { $_ => 1 } qw(class href src);
+
+sub safe_url( $url ) {
+    my $scheme = eval { Mojo::URL->new( $url )->scheme } // '';
+    return ( !length $scheme or $scheme =~ /\Ahttps?\z/i );
+}
+
+# Whitelist sanitizer: keep the safe tags with their safe attributes,
+# escape everything else as text
+sub sanitize_html( $html ) {
+    my $out = '';
+    my $walk;
+    $walk = sub( $node ) {
+        for my $child ( $node->child_nodes->each ) {
+            my $type = $child->type;
+            if( $type eq 'text' ) {
+                $out .= xml_escape( $child->content );
+            } elsif( $type eq 'tag' and $safe_tags{ $child->tag } ) {
+                my @attr;
+                for my $name ( sort keys %{ $child->attr // {} } ) {
+                    next unless $safe_attrs{ $name };
+                    my $value = $child->attr->{$name} // '';
+                    next if( ($name eq 'href' or $name eq 'src') and ! safe_url( $value ));
+                    push @attr, sprintf '%s="%s"', $name, xml_escape( $value );
+                }
+                $out .= "<" . $child->tag . (@attr ? " " . join(" ", @attr) : "") . ">";
+                $walk->( $child );
+                $out .= "</" . $child->tag . ">" unless $child->tag eq 'img';
+            } elsif( $type eq 'tag' ) {
+                $out .= "&lt;" . $child->tag . "&gt;";
+                $walk->( $child );
+                $out .= "&lt;/" . $child->tag . "&gt;";
+            }
+        }
+    };
+    $walk->( Mojo::DOM->new( $html ) );
+    return $out;
+}
+
 sub contrast_bw( $color ) {
     # UTI-BT.601
     my @weights = (.30,.59,.11);
@@ -2183,6 +2225,9 @@ app->helper(
     sanitize_color => sub($self,$color){ sanitize_color( $color ) },
 );
 app->helper(
+    sanitize_html => sub($self,$html){ sanitize_html( $html ) },
+);
+app->helper(
     clean_fragment => sub($self,$fn){ clean_fragment($fn) },
 );
 app->helper(
@@ -2644,7 +2689,7 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
 % for my $l (@links) {
     % next if $l->{hidden};
     % if( ($l->{status} //'') eq 'done' ) {
-<%== $l->{preview} // '' %>
+<%== sanitize_html( $l->{preview} // '' ) %>
         <form method="POST"
             action="<%= url_for("/link-delete/". $note->path )->query(id=>$l->{id}) %>"
             hx-post="<%= url_with("/link-delete/". $note->path)->query(id=>$l->{id}) %>"
