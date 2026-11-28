@@ -150,9 +150,9 @@ tool must do, its inputs and outputs, and an example invocation.
 
 - nothing yet
 
-### HTMX 4 (the vendored `htmax.4.0.0.min.js` bundle)
+### HTMX 4 (the vendored `htmax.4.0.2.min.js` bundle)
 
-- The app ships a self-hosted bundle self-identifying as `4.0.0-htmax`.
+- The app ships a self-hosted bundle self-identifying as `4.0.2-htmax`.
   htmx 4 postdates my training data — **never answer htmx-4 questions from
   memory; establish facts from the shipped bundle** (grep literal strings,
   then run it in Node).

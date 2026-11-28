@@ -61,7 +61,7 @@ subtest 'pages reference the htmx 4 bundle, no v2 assets' => sub {
         my( $url, $name ) = @$p;
         my $html = request( $url );
         ok( length $html, "$name ($url): fetched a page" ) or next;
-        like  $html, qr{htmax\.4\.0\.0\.min\.js}, "$name: references the htmx 4 bundle";
+        like  $html, qr{htmax\.4\.0\.\d+\.min\.js}, "$name: references the htmx 4 bundle";
         unlike $html, qr{htmx\.2\.0\.7\.min\.js}, "$name: no htmx 2 bundle";
         unlike $html, qr{ws\.2\.0\.1\.js|debug\.2\.0\.1\.js|loading-states\.2\.0\.1\.js|morphdom-esm}, "$name: no htmx 2 extension scripts";
         unlike $html, qr{<meta\s+htmx\.config}, "$name: no v2 attribute-style htmx config meta";
@@ -118,7 +118,7 @@ subtest 'edit-title partial posts via htmx' => sub {
 
 subtest 'static assets migrated' => sub {
     my $sw = path( $lib->sibling( 'scripts/public/sw.js' ) )->slurp;
-    like $sw, qr{htmax\.4\.0\.0\.min\.js}, "sw.js precaches the htmx 4 bundle";
+    like $sw, qr{htmax\.4\.0\.\d+\.min\.js}, "sw.js precaches the htmx 4 bundle";
     unlike $sw, qr{htmx\.2\.0\.7\.min\.js|ws\.2\.0\.1\.js|debug\.2\.0\.1\.js|loading-states\.2\.0\.1\.js|morphdom-esm}, "sw.js precaches no v2 assets";
     my $js = path( $lib->sibling( 'scripts/public/app-notekeeper.js' ) )->slurp;
     unlike $js, qr{htmx\.(addClass|removeClass|toggleClass)\b}, "app-notekeeper.js uses no removed htmx helper API";

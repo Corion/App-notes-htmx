@@ -2239,7 +2239,7 @@ __DATA__
 <link rel="stylesheet" href="<%= url_for( "/bootstrap.5.3.3.min.css" ) %>" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
 <link rel="stylesheet" href="<%= url_for( "/notes.css" )%>" />
 <script src="<%= url_for( "/bootstrap.5.3.3.min.js")%>"></script>
-<script src="<%= url_for( "/htmax.4.0.0.min.js")%>"></script>
+<script src="<%= url_for( "/htmax.4.0.2.min.js")%>"></script>
 <script src="<%= url_for( "/Sortable-1.15.7.min.js")%>"></script>
 <script src="<%= url_for( "/app-notekeeper.js" )%>"></script>
 <script>
