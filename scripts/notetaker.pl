@@ -2254,7 +2254,7 @@ if ('serviceWorker' in navigator) {
 // Track standalone mode
 window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
   || window.navigator.standalone === true;
-//htmx.logAll();
+//htmx.config.logAll = true;
 </script>
 
 @@ index.html.ep
