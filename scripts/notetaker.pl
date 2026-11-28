@@ -2716,6 +2716,7 @@ Asset: <%= $l %><br />
 %=include "display-text", field_name => 'title', value => $note->title, class => 'title', reload => 1
 % }
 <form action="<%= url_for( $doc_url ) %>" method="POST"
+    hx-post="<%= url_for( $doc_url ) %>"
     hx-trigger="input from:#note_html delay:200ms, keyup from:#note-textarea delay:200ms changed"
     hx-vals='js:{...getUserContent()}'
     hx-swap="none show:unset"
