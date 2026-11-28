@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 0
-generated_by: 'ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
 license: artistic_2
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -21,32 +21,46 @@ no_index:
 requires:
   Archive::Zip: '0'
   Carp: '0'
+  Crypt::Argon2: '0'
+  Crypt::Digest::SHA256: '0'
   Crypt::Passphrase: '0'
   Crypt::Passphrase::Argon2: '0'
+  Crypt::URandom: '0'
+  Data::OpenGraph: '0'
   Date::Period::Human: '0'
   File::Basename: '0'
   File::Temp: '0'
   Getopt::Long: '0'
+  LWP::UserAgent::Paranoid: '0'
   Markdown::Perl: '0'
   Mojo::Base: '0'
   Mojo::File: '0'
   Mojo::URL: '0'
+  Mojo::UserAgent::Paranoid: '0'
   Mojolicious: '8'
   Mojolicious::Lite: '0'
   Mojolicious::Plugin::Authentication: '0'
   Mojolicious::Plugin::HTMX: '0'
   Mojolicious::Static::Role::Compressed: '0'
   Moo: '2'
+  MooX::Role::EventEmitter: '0'
+  Net::DNS::Native: '0'
+  Net::DNS::Paranoid: '0'
   PerlX::Maybe: '0'
   Text::CleanFragment: '0'
-  Text::FrontMatter::YAML: '0.06'
-  Text::HTML::Turndown: '0'
+  Text::FrontMatter::YAML: '0.07'
+  Text::HTML::Turndown: '0.09'
+  Text::ParseWords: '0'
+  Text::Unidecode: '0'
+  Time::Local: '0'
   YAML::PP::LibYAML: '0'
+  experimental: '0.036'
   perl: '5.020'
+  stable: '0.036'
 resources:
   bugtracker: https://github.com/Corion/App-Notetaker/issues
   license: https://dev.perl.org/licenses/
   repository: git://github.com/Corion/App-Notetaker.git
 version: '0.01'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

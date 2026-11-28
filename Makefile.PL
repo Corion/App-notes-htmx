@@ -68,6 +68,8 @@ my %module = (
         #'Mojolicious::Plugin::Gzip' => 0,
         'Net::DNS::Native' => 0, # for native/async name resolution
         'Net::DNS::Paranoid' => 0, # for our link preview fetcher
+        'Mojo::UserAgent::Paranoid' => 0, # for fetching link previews safely
+        'LWP::UserAgent::Paranoid' => 0, # for the standalone link preview fetcher
         'Text::CleanFragment' => 0,
         'Time::Local' => 0,
 
