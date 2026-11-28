@@ -121,10 +121,12 @@ function updateToolbar() {
     const state = activeAttributes( sel.getRangeAt(0));
     for (let a of textAttrs) {
         const el = document.getElementById(`btn-${a}`);
-        if( state[a]) {
-            el.classList.add('toolbar-active');
-        } else {
-            el.classList.remove('toolbar-active');
+        if( el ) {
+            if( state[a]) {
+                el.classList.add('toolbar-active');
+            } else {
+                el.classList.remove('toolbar-active');
+            }
         }
     }
 }
