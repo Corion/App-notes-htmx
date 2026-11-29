@@ -1486,10 +1486,10 @@ sub update_note_color( $c, $autosave=0 ) {
     $note->save_to( $session->clean_filename( $fn ));
 
     if( $autosave ) {
-        $c->redirect_to($c->url_for('/edit-color/') . $fn );
+        $c->redirect_to($c->url_for("/edit-color/$fn"));
 
     } else {
-        $c->redirect_to($c->url_for('/note/') . $fn );
+        $c->redirect_to($c->url_for("/note/$fn" ));
     }
 }
 
