@@ -3111,6 +3111,8 @@ Asset: <%= $l %><br />
             id="label-filter"
             hx-get="<%= $htmx_url %>"
             hx-trigger="input delay:200ms changed, keyup[key=='Enter']"
+            hx-target="#label-edit-list"
+            hx-swap="outerHTML"
         >
         </div>
         <button class="nojs btn btn-default">Filter</button>
