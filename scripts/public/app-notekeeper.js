@@ -375,7 +375,6 @@ function hotkeyHandlerDocuments( evt ) {
 
 function hotkeyHandlerNote( evt ) {
     evt = evt || window.event;
-
     if (evt.ctrlKey && evt.key == '1') {
         let searchBox = htmx.find('#btn-switch-editor-md');
         if( searchBox ) {
@@ -807,8 +806,7 @@ function setupPage() {
 }
 
 function toggleEnlarge(id) {
-    const el = document.getElementById(id);
-    const content = htmx.find(el, '.content');
+    const content = htmx.find( "#" + id + ' .content');
     content.classList.toggle('expanded-content');
 }
 
