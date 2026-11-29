@@ -3022,6 +3022,9 @@ Asset: <%= $l %><br />
     id="form-edit-color"
     hx-post="<%= url_for( "/edit-color/" . $note->path ) %>"
     hx-trigger="change"
+    hx-target=".single-note"
+    hx-select=".single-note"
+    hx-swap="outerMorph"
 >
   <input type="color" list="presetColors" value="<%= sanitize_color( $value ) // '' %>" name="color" id="edit-<%= $field_name %>"
   >
