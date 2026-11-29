@@ -2264,7 +2264,7 @@ sub as_html( $base, $doc, %options ) {
 
     # Also do this for images and other attachments
     $html =~ s!<img src="\K(?=attachments/[^"]+\.(?:png|jpg|jpeg|gif)")!$base!gi;
-    $html =~ s!<img src="(attachments/[^"]+\.(?:ogg|mp3|aac))"!<audio src="$base$1" controls>!g;
+    $html =~ s!<img src="(attachments/[^"]+\.(?:ogg|mp3|aac))"[^>]*/?>!<audio src="$base$1" controls></audio>!gi;
 
     # Make checkboxes clickable again
     $html =~ s!<input (checked="[^"]*" |)disabled="" type="checkbox"!<input contentEditable="false" ${1}type="checkbox"!g;
