@@ -1386,8 +1386,22 @@ sub sanitize_color( $color ) {
     return $color =~ /\A#[0-9a-f]{6}\z/ ? $color : undef
 }
 
-my %safe_tags = map { $_ => 1 } qw(div a img);
-my %safe_attrs = map { $_ => 1 } qw(class href src);
+my %preview_tags = map { $_ => 1 } qw(div a img);
+my %preview_attrs = map { $_ => 1 } qw(class href src);
+
+# Wider set for note bodies: what Markdown::Perl emits plus the app's
+# own post-processing (mark, audio, checkbox inputs)
+my %body_tags = map { $_ => 1 } qw(
+    a abbr audio b blockquote br code del details div em h1 h2 h3 h4 h5
+    h6 hr i img input kbd li ol p pre s mark small span strike strong sub
+    summary sup table tbody td th thead tr u ul
+);
+my %body_attrs = map { $_ => 1 } qw(
+    align alt checked class colspan controls contenteditable disabled
+    href rowspan src title type width height
+);
+
+my %void_tags = map { $_ => 1 } qw(br hr img input);
 
 sub safe_url( $url ) {
     my $scheme = eval { Mojo::URL->new( $url )->scheme } // '';
@@ -1396,7 +1410,7 @@ sub safe_url( $url ) {
 
 # Whitelist sanitizer: keep the safe tags with their safe attributes,
 # escape everything else as text
-sub sanitize_html( $html ) {
+sub _sanitize_html( $html, $tags, $attrs ) {
     my $out = '';
     my $walk;
     $walk = sub( $node ) {
@@ -1404,17 +1418,17 @@ sub sanitize_html( $html ) {
             my $type = $child->type;
             if( $type eq 'text' ) {
                 $out .= xml_escape( $child->content );
-            } elsif( $type eq 'tag' and $safe_tags{ $child->tag } ) {
+            } elsif( $type eq 'tag' and $tags->{ $child->tag } ) {
                 my @attr;
                 for my $name ( sort keys %{ $child->attr // {} } ) {
-                    next unless $safe_attrs{ $name };
+                    next unless $attrs->{ $name };
                     my $value = $child->attr->{$name} // '';
                     next if( ($name eq 'href' or $name eq 'src') and ! safe_url( $value ));
                     push @attr, sprintf '%s="%s"', $name, xml_escape( $value );
                 }
                 $out .= "<" . $child->tag . (@attr ? " " . join(" ", @attr) : "") . ">";
                 $walk->( $child );
-                $out .= "</" . $child->tag . ">" unless $child->tag eq 'img';
+                $out .= "</" . $child->tag . ">" unless $void_tags{ $child->tag };
             } elsif( $type eq 'tag' ) {
                 $out .= "&lt;" . $child->tag . "&gt;";
                 $walk->( $child );
@@ -1424,6 +1438,14 @@ sub sanitize_html( $html ) {
     };
     $walk->( Mojo::DOM->new( $html ) );
     return $out;
+}
+
+sub sanitize_html( $html ) {
+    return _sanitize_html( $html, \%preview_tags, \%preview_attrs )
+}
+
+sub sanitize_body_html( $html ) {
+    return _sanitize_html( $html, \%body_tags, \%body_attrs )
 }
 
 sub contrast_bw( $color ) {
@@ -2276,7 +2298,7 @@ sub as_html( $base, $doc, %options ) {
         }
     };
 
-    return $html
+    return sanitize_body_html( $html )
 }
 
 __DATA__
