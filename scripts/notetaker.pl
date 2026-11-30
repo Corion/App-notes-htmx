@@ -1398,7 +1398,7 @@ my %body_tags = map { $_ => 1 } qw(
 );
 my %body_attrs = map { $_ => 1 } qw(
     align alt checked class colspan controls contenteditable disabled
-    href rowspan src title type width height
+    href loading rowspan src title type width height
 );
 
 my %void_tags = map { $_ => 1 } qw(br hr img input);
@@ -2291,6 +2291,10 @@ sub as_html( $base, $doc, %options ) {
     # Also do this for images and other attachments
     $html =~ s!<img src="\K(?=attachments/[^"]+\.(?:png|jpg|jpeg|gif)")!$base!gi;
     $html =~ s!<img src="(attachments/[^"]+\.(?:ogg|mp3|aac))"[^>]*/?>!<audio src="$base$1" controls></audio>!gi;
+
+    # Convert all images to load lazily, so we don't fetch images that the
+    # user never scrolls to
+    $html =~ s!<img \K!loading="lazy" !g;
 
     # Make checkboxes clickable again
     $html =~ s!<input (checked="[^"]*" |)disabled="" type="checkbox"!<input contentEditable="false" ${1}type="checkbox"!g;
