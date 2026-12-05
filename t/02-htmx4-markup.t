@@ -124,6 +124,10 @@ subtest 'static assets migrated' => sub {
     unlike $js, qr{htmx\.(addClass|removeClass|toggleClass)\b}, "app-notekeeper.js uses no removed htmx helper API";
     unlike $js, qr{htmx:afterSettle}, "app-notekeeper.js listens to htmx:after:settle, not the v2 camelCase name";
     like $js, qr{htmx:after:settle}, "app-notekeeper.js listens to the v4 settle event";
+    like $js, qr{^htmx\.on\(\s*["']htmx:after:settle["']\s*,\s*scrollToFragment\s*\)}m,
+        "scrollToFragment is registered once at top level";
+    unlike $js, qr{^ +htmx\.on\(\s*["']htmx:after:settle["']\s*,\s*scrollToFragment}m,
+        "scrollToFragment is not re-registered on every settle";
     done_testing;
 };
 

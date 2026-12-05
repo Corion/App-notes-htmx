@@ -695,9 +695,6 @@ function serializeFormdata( f ) {
 }
 
 function setupPage() {
-    // Setup for each page
-    htmx.on("htmx:after:settle", scrollToFragment);
-
     const singleNote = htmx.find('.note-container');
     const noteList   = htmx.find('#documents');
 
@@ -817,6 +814,7 @@ function toggleEnlarge(id) {
 
 htmx.onLoad((elt) => { if( elt === document.body ) setupApp() });
 htmx.on('htmx:after:settle', (elt) => { setupPage() });
+htmx.on("htmx:after:settle", scrollToFragment);
 
 // Only requests failing at the network level (or timing out) fire htmx:error;
 // 4xx responses stay on htmx:response:error so they remain debuggable
