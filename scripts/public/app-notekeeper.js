@@ -652,6 +652,32 @@ function setupApp() {
     setupPage();
 }
 
+function showToast( message ) {
+    let container = htmx.find( '.toast-container' );
+    if( ! container ) {
+        container = document.createElement( 'div' );
+        container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+        document.body.appendChild( container );
+    }
+    const toast = document.createElement( 'div' );
+    toast.className = 'toast text-bg-warning border-0';
+    toast.setAttribute( 'role', 'alert' );
+    toast.setAttribute( 'aria-live', 'assertive' );
+    toast.setAttribute( 'aria-atomic', 'true' );
+    const body = document.createElement( 'div' );
+    body.className = 'toast-body';
+    body.textContent = message;
+    toast.appendChild( body );
+    container.appendChild( toast );
+    toast.addEventListener( 'hidden.bs.toast', () => {
+        toast.remove();
+        if( ! container.firstElementChild ) {
+            container.remove();
+        }
+    });
+    bootstrap.Toast.getOrCreateInstance( toast ).show();
+}
+
 function serializeFormdata( f ) {
     const obj = {};
     f.forEach((value, key) => {
@@ -671,27 +697,6 @@ function serializeFormdata( f ) {
 function setupPage() {
     // Setup for each page
     htmx.on("htmx:after:settle", scrollToFragment);
-
-    // If there is an error (mainly because we are offline), save the request
-    // payload for later
-    htmx.on("htmx:sendError", ( evt ) => {
-        // return if method is GET, as there is nothing to save
-        const r = evt.detail.requestConfig;
-        if( r.verb !== 'post' ) {
-            console.log("Could not send request", evt);
-            return;
-        }
-
-        // detail.elt - the element that triggered the request, must be our contentEditable
-        // detail.xhr - contains our request body somewhere, which we want to store
-        // localStorage.setItem( xhr.requestUrl, xhr.body );
-        //const key = evt.detail.xhr.requestUrl;
-        const key = evt.detail.pathInfo;
-        const payload = evt.detail.requestConfig.formData;
-        console.log("Could not send request for "+key, payload);
-        // Overwrite the latest version:
-        // localStorage.store( key, serializeFormdata(f));
-    });
 
     const singleNote = htmx.find('.note-container');
     const noteList   = htmx.find('#documents');
@@ -812,4 +817,15 @@ function toggleEnlarge(id) {
 
 htmx.onLoad((elt) => { if( elt === document.body ) setupApp() });
 htmx.on('htmx:after:settle', (elt) => { setupPage() });
+
+// Only requests failing at the network level (or timing out) fire htmx:error;
+// 4xx responses stay on htmx:response:error so they remain debuggable
+htmx.on("htmx:error", ( evt ) => {
+    const { error, ctx } = evt.detail;
+    const msg = error?.name === 'AbortError' && ctx?.request?.signal?.reason === 'timeout'
+        ? 'Request timed out. Working offline.'
+        : 'Something went wrong. Working offline.';
+    showToast( msg );
+    // XXX later store the original request, URI, method, body payload for later replay when we go online again
+});
 
