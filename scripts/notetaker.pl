@@ -31,7 +31,7 @@ use App::Notetaker::Session;
 use App::Notetaker::Label;
 use App::Notetaker::LabelSet;
 use App::Notetaker::User;
-use App::Notetaker::Utils 'timestamp';
+use App::Notetaker::Utils 'merge_markdown', 'timestamp';
 use App::Notetaker::PreviewFetcher;
 
 use Markdown::Perl;
@@ -1017,12 +1017,8 @@ sub save_note_body( $c ) {
 
     my $p = $c->req->params()->to_hash;
 
-    if( $p->{version} ne $note->frontmatter->{"version"}) {
-        warn "(Unhandled) edit conflict loses information.";
-
-        warn sprintf "new: %s - %s - %s", $note->path, $p->{"version"}, $p->{"author"};
-        warn sprintf "old: %s - %s - %s", $note->path, $note->frontmatter->{"version"}, $note->frontmatter->{"author"};
-    }
+    my $server_version = $note->frontmatter->{"version"} // '';
+    my $update_version = $p->{"version"} // '';
 
     my $body;
     if( exists $p->{'body-markdown'}) {
@@ -1043,6 +1039,12 @@ sub save_note_body( $c ) {
     }
 
     $body =~ s/\s+\z//sm;
+
+    if( $update_version ne $server_version ) {
+        warn sprintf "Merging edit conflict for %s: update based on %s, server at %s",
+            $note->path, $update_version, $server_version;
+        $body = merge_markdown( $note->body, $body, $server_version, $update_version );
+    }
 
     $note->body($body);
 

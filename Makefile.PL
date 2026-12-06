@@ -71,6 +71,7 @@ my %module = (
         'Mojo::UserAgent::Paranoid' => 0, # for fetching link previews safely
         'LWP::UserAgent::Paranoid' => 0, # for the standalone link preview fetcher
         'Text::CleanFragment' => 0,
+        'Algorithm::Diff' => 0,
         'Time::Local' => 0,
 
         # For searching the text
