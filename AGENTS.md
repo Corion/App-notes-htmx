@@ -267,6 +267,55 @@ tool must do, its inputs and outputs, and an example invocation.
   template with hardcoded `hx-swap-oob="true"` is inert on full page
   loads (htmx processes OOB only in swapped content) but doubles as the
   SSE update;
+- **v4 error taxonomy (probe-verified on the notetaker bundle):** network
+  failures and timeouts fire `htmx:error`; 4xx/5xx fire
+  `htmx:response:error` (NOT `htmx:error`) — error pages stay debuggable;
+  `htmx:finally:request` always fires. **`htmx:sendError` does not exist
+  in v4** (0 occurrences in the bundle) — a listener for it is dead code,
+  however plausible it looks.
+- **`htmx:error` detail shapes:** the request pipeline sends `{ctx, error}`;
+  the trigger-handler catch (`#createHtmxEventHandler`) sends `{error}`
+  only. Error handlers must be null-safe (`ctx?.request?.signal?.reason`).
+- **Timeout mechanics:** config `defaultTimeout` (60000ms default);
+  `#initTimeout` arms `ctx.request.abort('timeout')`, so a timed-out
+  request surfaces as an `AbortError` with
+  `ctx.request.signal.reason === 'timeout'`. Non-timeout aborts
+  (`hx-sync="abort"`, queue drops) fire nothing at all.
+- **`ctx.request` carries the whole request** — `{method, action, headers,
+  abort, signal, mode, body}` — and `#handleTriggerEvent` stores the built
+  body on `ctx.request.body`. The body is a FormData, converted to
+  URLSearchParams for urlencoded POSTs; both iterate
+  `forEach(value, key)` in the same order, so one serializer
+  (`serializeFormdata`) serves both.
+- **`htmx.ajax(verb, path, options)`:** `Object.assign(ctx, options)`
+  merges options onto the context (`values:` lands on `ctx.values`, merged
+  into the body); an options `timeout` does NOT arm the request timeout
+  (it lands on ctx, not ctx.request) — set `htmx.config.defaultTimeout`
+  when probing. The returned promise resolves `undefined`: detect outcomes
+  via events, not the promise value.
+- **`htmx:after:request` fires only when a response arrived**, detail
+  `{ctx}`, with `ctx.response = {raw, status, headers}` — there is NO
+  `.ok`; success is `ctx.response?.status < 400` (undefined compares
+  false). Network errors fire `htmx:error` and then
+  `htmx:finally:request`, never `htmx:after:request`.
+- **No `htmx.abort()` either** (besides the missing `htmx.off`) — removable
+  listeners need native
+  `document.addEventListener`/`removeEventListener`; a user abort is best
+  simulated in probes with an `hx-sync="abort"` second request from the
+  same element.
+- **The bundle binds `ctx.fetch ||= window.fetch.bind(window)`** — probe
+  stubs must set `window.fetch`, not only `globalThis.fetch`. Response
+  stubs need genuinely iterable headers: Node's global `Headers` works; a
+  `{get(){}}` object dies in `#extractHxHeaders`
+  ("ctx.response.raw.headers is not iterable").
+- **The htmx-probe shim lacks `FormData`** — request flows need a shim
+  (set/append/delete/keys/getAll/Symbol.iterator/forEach with
+  (value,key) order). `localStorage` DOES exist in the shim, so
+  offline-queue code is probeable as-is.
+- **Synthetic POST shape:** `htmx.ajax('POST', url, {source:
+  document.body, target: document.body, swap: 'none', values})` — collects
+  no stray form fields, and `swap: 'none'` mirrors the note form's own
+  swap while OOB parts (e.g. the note-version refresh) still apply.
 
 ### Bootstrap 5 (vendored 5.3.3)
 
@@ -283,6 +332,14 @@ tool must do, its inputs and outputs, and an example invocation.
 - `bootstrap.Dropdown.getOrCreateInstance(el).toggle()` opens dropdowns
   from JS; `data-bs-toggle="dropdown"` + clicking the button also works
   with htmx-swapped content.
+- **Toasts without template markup:** build
+  `.toast-container.position-fixed.bottom-0.end-0.p-3`, a
+  `.toast.text-bg-warning` div with `role="alert"` and a `.toast-body`
+  (assign `textContent`, never innerHTML), show with
+  `bootstrap.Toast.getOrCreateInstance(el).show()`, and remove the node on
+  `hidden.bs.toast` — drop the container once its last toast hid, or the
+  empty fixed box eats clicks in that corner (see `showToast` in
+  app-notekeeper.js).
 
 ### Moo
 
@@ -318,6 +375,52 @@ tool must do, its inputs and outputs, and an example invocation.
   constructor args (`maybe api_base => …`, `maybe model => …`).
 - Watch for this class of bug: explicit-undef bypassing defaults applies to
   every optional attribute handed from a config hash.
+
+### Algorithm::Diff
+
+- `diff(\@a, \@b)` returns hunks of `[op, index, line]` ('-' indexes \@a,
+  '+' indexes \@b). **The first entry's index equals the number of elements
+  consumed in BOTH arrays at that point** (the LCS matched everything
+  before the hunk), whichever op leads the hunk — that invariant turns
+  "union merge" into a simple walk: emit the common lines up to the hunk
+  start, then each side (track the \@a position via the '-' indices + 1),
+  then the common tail. Verified across replace/insert/delete/multi-hunk/
+  empty cases in t/12-merge-markdown.t.
+
+### App::Notetaker (this repo)
+
+- **Note body saves:** the note form `hx-post`s to `/note/<fn>` with a
+  debounced input/keyup trigger; `hx-vals js:{...getUserContent()}` adds
+  `body-html` + `selection-*` on the contentEditable path, the markdown
+  textarea posts `body-markdown`; hidden inputs carry `version` and
+  `author` (`@@ note-version.html.ep`, re-rendered OOB after every save).
+  `save_note_body` turndowns `body-html` to markdown before storing.
+- **Version mechanism:** `frontmatter->{version}` is a `timestamp()` stamp
+  (`%Y-%m-%dT%H:%M:%SZ`) regenerated by `save_note` on every write; the
+  DOM's `#note-version` input is the client's view of the server version.
+  A posted version that matches applies directly; a mismatch merges via
+  `merge_markdown` (Utils.pm — Algorithm::Diff union, `version <stamp>`
+  marker lines delimit each side, update side labeled with the version it
+  was BASED on).
+- **Test authentication:** `TEST_NOTES_USER` + `TEST_NOTES_BASE` env; a
+  before_dispatch hook authenticates. POST from tests via
+  `notetaker.pl get -M POST -c <urlencoded body> -H
+  'Content-Type: application/x-www-form-urlencoded' <url>` (pattern:
+  t/05-csrf-post-routes.t, t/13-version-merge.t).
+- **JS behavior is tested source-level, not executed:** regex assertions on
+  the served `app-notekeeper.js`/`notes.css` (t/02 'static assets
+  migrated', t/11-offline-error-toast.t); real behavior is verified with
+  the toolsmith htmx-probe, which is not part of the suite. Assert the data
+  flow (`storePendingUpdate( url, ctx.request.body )`), not a literal call
+  expression — an assertion on `serializeFormdata( ctx.request.body )`
+  failed against equivalent code that passes the body as an argument.
+- **MANIFEST:** tests after t/02 are not listed — follow that practice and
+  skip MANIFEST bookkeeping for new test files.
+- **t/01-* link-preview tests were broken at that session's HEAD**
+  (compile error in t/01-valid-document-links.t, stale expectations in the
+  interpolation tests). Prove pre-existing breakage with a control run on a
+  pristine `git archive HEAD` checkout before blaming your own change —
+  one command settles it.
 
 ## General Perl programming findings
 
@@ -439,6 +542,22 @@ tool must do, its inputs and outputs, and an example invocation.
   fatal for a session JSONL fixture the pi child APPENDS to: the first
   appended line merges with the fixture's last line and both are lost.
   Terminate with `. "\n"` (see `t/web-app.t`'s session fixture).
+- **A compile-fail RED can be the WRONG red:** `prove t/foo.t` without
+  `-Ilib`/blib dies "Can't locate App/Notetaker/..." and masquerades as a
+  failing test. Rerun with `-Ilib` before reading anything into it; the
+  legitimate RED for a not-yet-existing function is '"foo" is not
+  exported' (hit writing t/12-merge-markdown.t).
+- **`split /\n/, $str` drops trailing empty fields by default** — trailing
+  newlines on document bodies do not create phantom lines in line-based
+  diffs. `undef` input still needs its own guard before split.
+- **Backslash-heavy strings through the edit tool get mangled:** a JS regex
+  literal with escaped slashes came out wrong twice (doubled backslashes,
+  then a stray quote). After any edit carrying such text, run
+  `node --check` / `perl -c` before anything else.
+- **URL-encoded POST bodies in tests:** build with `join '&', map {
+  url_escape($_) . '=' . url_escape($params{$_}) } sort keys %params` —
+  raw newlines in the `-c` body break form parsing (newlines must arrive
+  as %0A).
 
 ## Workflow findings & user preferences
 
@@ -647,3 +766,31 @@ tool must do, its inputs and outputs, and an example invocation.
   pieces when adding a module**.
   The compile-test plan count changes too — the subtest-plan arithmetic
   trap applies there as well.
+- **Check the roadmap before deleting "dead" code:** I removed
+  `serializeFormdata` together with the dead `htmx:sendError` listener; the
+  user restored it one step later because the replay steps build on it. If
+  removal is entangled with an upcoming roadmap item, keep it or ask.
+- **The user's chat spelling of identifiers is loose** ("serializeFormData"
+  vs the code's `serializeFormdata`) — verify exact names against the code
+  or `git show HEAD:`, and restore verbatim (a diff against HEAD proves
+  it).
+- **One sharp design question with two concrete options beats a menu** —
+  the user answers with a precise implementation directive ("server side,
+  Algorithm::Diff, sum of both documents, version markers"). Flag every
+  interpretation you chose (marker = the version the update was BASED on;
+  switch re-enable = queue drained, not any successful call) in the report
+  for veto.
+- **Commit the finished unit before starting the next change** (user's
+  explicit sequencing: "Commit, then move…") — every commit lands at a
+  verified-green tree.
+- **Reinstalling wiped prerequisites:** `cpanm --installdeps .` reads the
+  repo's own PREREQ_PM. When an upstream dist's own test suite is flaky
+  (Mojolicious::Static::Role::Compressed's ETag expectation vs newer
+  Mojolicious; Mojo::UserAgent::Paranoid's 301-redirect network test),
+  install that one with `--notest` and say so in the report.
+- **pi-tasks gates are pedantic about step phrasing:** task_plan rejects any
+  step whose text contains "and" or multiple clauses — one action, one
+  observable output per step. task_evidence `supersedes` must link the
+  SAME step_ids and criterion_ids as the failed evidence and only attaches
+  to the currently open step — record the final green rerun after all
+  steps are done. Don't burn retries fighting the gate; rephrase.
