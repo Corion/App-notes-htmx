@@ -486,3 +486,9 @@ body.offline form[action*="/archive"] {
   pointer-events: none;
 }
 
+body.pending-sync #btn-switch-editor-md,
+body.pending-sync #btn-switch-editor-html {
+  opacity: 0.5;
+  pointer-events: none;
+}
+

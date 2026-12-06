@@ -592,13 +592,12 @@ function getUserSelection() {
 function updateOnlineStatus() {
   if (navigator.onLine) {
     document.body.classList.remove('offline');
+    replayPendingUpdates();
   } else {
     document.body.classList.add('offline');
   }
 
-  // Check if we have pending note updates and send them to the mothership
-  // but also check if we already tried to send these, in case of a spotty
-  // connection
+  updatePendingSync();
 }
 
 const scriptUrl = new URL(document.currentScript.src);
@@ -692,6 +691,88 @@ function serializeFormdata( f ) {
         obj[key].push(value);
     });
     return JSON.stringify(obj);
+}
+
+// Updates that could not be sent are kept in localStorage, one entry
+// per note URL - the latest update overwrites earlier ones
+const PENDING_UPDATES_KEY = 'notetaker-pending-updates';
+let replaying = false;
+
+function loadPendingUpdates() {
+    try {
+        return JSON.parse( localStorage.getItem( PENDING_UPDATES_KEY )) || {};
+    } catch(e) {
+        return {};
+    }
+}
+
+function savePendingUpdates( pending ) {
+    try {
+        localStorage.setItem( PENDING_UPDATES_KEY, JSON.stringify( pending ));
+    } catch(e) {
+        console.log( "Could not store pending updates", e );
+    }
+}
+
+function storePendingUpdate( url, formData ) {
+    const pending = loadPendingUpdates();
+    pending[ url ] = JSON.parse( serializeFormdata( formData ));
+    savePendingUpdates( pending );
+    updatePendingSync();
+}
+
+function removePendingUpdate( url ) {
+    const pending = loadPendingUpdates();
+    if( url in pending ) {
+        delete pending[ url ];
+        savePendingUpdates( pending );
+    }
+    updatePendingSync();
+}
+
+// While updates wait to be sent, switching editors would navigate away
+// from the unsynchronized content
+function updatePendingSync() {
+    document.body.classList.toggle( 'pending-sync', Object.keys( loadPendingUpdates()).length > 0 );
+}
+
+function noteUpdateUrl( ctx ) {
+    if( ! ctx || ctx.request.method !== 'POST' ) return null;
+    const url = ctx.request.action;
+    return url && url.match( /\/note\/./ ) ? url : null;
+}
+
+function sendNoteUpdate( url, values ) {
+    return new Promise(( resolve ) => {
+        const settle = ( evt ) => {
+            if( evt.detail?.ctx?.request?.action !== url ) return;
+            document.removeEventListener( 'htmx:after:request', settle );
+            document.removeEventListener( 'htmx:error', settle );
+            resolve();
+        };
+        document.addEventListener( 'htmx:after:request', settle );
+        document.addEventListener( 'htmx:error', settle );
+        htmx.ajax( 'POST', url, {
+            source: document.body,
+            target: document.body,
+            swap: 'none',
+            values,
+        });
+    });
+}
+
+async function replayPendingUpdates() {
+    if( replaying ) return;
+    replaying = true;
+    try {
+        const pending = loadPendingUpdates();
+        for( const url of Object.keys( pending )) {
+            if( ! (url in loadPendingUpdates()) ) continue; // superseded meanwhile
+            await sendNoteUpdate( url, pending[ url ]);
+        }
+    } finally {
+        replaying = false;
+    }
 }
 
 function setupPage() {
@@ -823,7 +904,25 @@ htmx.on("htmx:error", ( evt ) => {
     const msg = error?.name === 'AbortError' && ctx?.request?.signal?.reason === 'timeout'
         ? 'Request timed out. Working offline.'
         : 'Something went wrong. Working offline.';
-    showToast( msg );
-    // XXX later store the original request, URI, method, body payload for later replay when we go online again
+    if( ! replaying ) showToast( msg );
+
+    const url = noteUpdateUrl( ctx );
+    if( url ) {
+        // A note update that did not reach the server is kept for replay;
+        // a failed replay re-stores the same entry under the same key
+        storePendingUpdate( url, ctx.request.body );
+    }
+});
+
+// A successfully sent note update supersedes any queued update for that
+// note and proves the server is reachable, so drain the rest of the queue
+htmx.on("htmx:after:request", ( evt ) => {
+    const ctx = evt.detail?.ctx;
+    const url = noteUpdateUrl( ctx );
+    if( ! url ) return;
+    if( ctx.response?.status < 400 ) {
+        removePendingUpdate( url );
+        replayPendingUpdates();
+    }
 });
 
