@@ -118,7 +118,10 @@ has 'fuzzyfilter' => (
         String::FuzzyMatch->new(
             highlight_cb => sub ( $match ) {
                 return "<b>" . xml_escape($match) . "</b>",
-            }
+            },
+            lowlight_cb => sub ( $match ) {
+                return xml_escape($match),
+            },
         ),
     },
 );
