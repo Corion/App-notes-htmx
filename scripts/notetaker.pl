@@ -286,6 +286,38 @@ sub partition_by_labels( $documents, $sections ) {
     return \@res
 }
 
+sub label_hierarchy($_labels, $tag_colors) {
+    my $labels = [map {
+        my $l = $_;
+        if( (my @k = keys $tag_colors->{ $l }->%*) == 1 ) {
+            # We have a tag that is only used with a single color
+            $l = App::Notetaker::Label->new( text => $l, color => $k[0] );
+        } else {
+            $l = App::Notetaker::Label->new( text => $l );
+        }
+        $l
+    } $_labels->@*];
+
+    # Group the labels according to hierarchy
+    my %hierarchy = map { $_->text => $_ } $labels->@*;
+    # Now sort the elements bottom-up into their hierarchy slot, removing them from the tree
+    my @lower = sort { scalar($b =~ tr!/!/!) <=> scalar($a =~ tr!/!/!) || $b cmp $a }
+                grep { m!/! }
+                keys %hierarchy
+                ;
+    for my $l (@lower) {
+        my $v = delete $hierarchy{ $l };
+        $l =~ m!^(.+)/([^/]+)\z!
+            or die "Internal error: Item $l should contain a slash, but doesn't!";
+        my ($p,$q) = ($1,$2);
+        $v = $v->clone;
+        $v->visual( $q );
+        unshift $hierarchy{ $p }->{ details }->@*, $v;
+        #$hierarchy{ $p }->{ details }->@* = sort { $a->{visual}->visual cmp $b->{visual}->visual} $hierarchy{ $p }->{ details }->@*;
+    }
+
+    return \%hierarchy
+}
 
 sub render_notes($c, $view, $session ) {
     my $sidebar = $c->param('sidebar');
@@ -312,36 +344,9 @@ sub render_notes($c, $view, $session ) {
                 for $n->labels->labels->@*;
         }
     };
-    use Data::Dumper; warn Dumper \%tag_colors;
-    my $labels = $session->labels->labels;
-    $labels->@* = map {
-        my $l = $_;
-        if( (my @k = keys $tag_colors{ $l }->%*) == 1 ) {
-            # We have a tag that is only used with a single color
-            $l = App::Notetaker::Label->new( text => $l, color => $k[0] );
-        } else {
-            $l = App::Notetaker::Label->new( text => $l );
-        }
-        $l
-    } $labels->@*;
 
-    # Group the labels according to hierarchy
-    my %hierarchy = map { $_->text => $_ } $labels->@*;
-    # Now sort the elements bottom-up into their hierarchy slot, removing them from the tree
-     my @lower = sort { scalar($b =~ tr!/!/!) <=> scalar($a =~ tr!/!/!) || $b cmp $a }
-                 grep { m!/! }
-                 keys %hierarchy
-                 ;
-     for my $l (@lower) {
-         my $v = delete $hierarchy{ $l };
-         $l =~ m!^(.+)/([^/]+)\z!
-             or die "Internal error: Item $l should contain a slash, but doesn't!";
-         my ($p,$q) = ($1,$2);
-         $v = $v->clone;
-         $v->visual( $q );
-         unshift $hierarchy{ $p }->{ details }->@*, $v;
-         #$hierarchy{ $p }->{ details }->@* = sort { $a->{visual}->visual cmp $b->{visual}->visual} $hierarchy{ $p }->{ details }->@*;
-     }
+    my $labels = $session->labels->labels;
+    my $hierarchy = label_hierarchy( $labels, \%tag_colors );
 
     for my $note ( @documents ) {
         my $repr;
@@ -354,7 +359,7 @@ sub render_notes($c, $view, $session ) {
         $note->{html} = $repr;
     }
 
-    $c->stash( label_hierarchy => \%hierarchy );
+    $c->stash( label_hierarchy => $hierarchy );
     my $sections;
     if( $view->{type} eq 'kanban' ) {
         $sections = partition_by_labels( \@documents, $view->{lanes} );
@@ -1876,6 +1881,33 @@ sub select_filter( $c ) {
     $c->render('select-filter' );
 }
 
+sub select_sidebar_labels( $c ) {
+    return login_detour($c) unless $c->is_user_authenticated;
+
+    my $session = get_session( $c );
+    my $filter = $c->param('label-filter');
+    my $current = $c->param('current');
+
+    my $labels = $session->all_labels( $filter )->labels;
+    my @templates = get_templates($c, $session);
+
+    # Now that we have the templates, we can assign colors to the labels:
+    my %tag_colors;
+    for my $n (@templates) {
+        my $c = sanitize_color( $n->frontmatter->{color} );
+        if( $c ) {
+            $tag_colors{ $_ }->{ $c } = 1
+                for $n->labels->labels->@*;
+        }
+    };
+    my $hierarchy = label_hierarchy( $labels, \%tag_colors );
+
+    $c->stash( label_hierarchy => $hierarchy );
+    $c->stash( current => $current );
+
+    $c->render('filterable-labels' );
+}
+
 sub update_pinned( $c, $pinned, $inline ) {
     return login_detour($c) unless $c->is_user_authenticated;
 
@@ -2116,6 +2148,7 @@ post '/delete-label/*fn' => sub( $c ) { delete_label( $c, 0 ); };
 post '/htmx-delete-label/*fn' => sub( $c ) { delete_label( $c, 1 ); };
 post '/modify-labels/*fn' => sub( $c ) { modify_labels( $c, 1 ); };
 get  '/select-filter' => \&select_filter;
+get  '/filter-sidebar-labels' => \&select_sidebar_labels;
 
 get  '/htmx-share-menu/*fn' => sub( $c ) { edit_share( $c, 0 ) };
 get  '/edit-share/*fn' => sub( $c ) { edit_share( $c, 0 ) };
@@ -2647,11 +2680,28 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
     </div></details>
 % }
 
+@@filterable-labels.html.ep
+% for my $key (sort { fc($label_hierarchy->{$a}->text) cmp fc($label_hierarchy->{$b}->text) } keys $label_hierarchy->%*) {
+%= include( "label-hierarchy-level", label => $label_hierarchy->{ $key }, current => $current );
+% }
+
 @@sidebar.html.ep
 <div id="sidebar" class="collapse collapse-horizontal border-end <%= $sidebar ? 'show' : '' %> sticky-top">
     <div id="sidebar-nav" class="list-group border-0 rounded-0 text-sm-start"
     >
 % my $current = ($filter->{label} // [])->[0] // '';
+% my $url = url_with( "/filter-sidebar-labels" )->query( current => $current );
+    <form action="<%= $url %>"
+        hx-get="<%= $url %>"
+        hx-trigger="input change delay:200ms"
+        hx-target="#filterable-labels"
+    >
+    <input name="label-filter" value="" autofocus
+        hx-get="<%= $url %>"
+        hx-trigger="input change delay:200ms"
+        hx-target="#filterable-labels"
+    />
+    </form>
     <a href="<%= url_with()->query({ "no-label" => undef, label => undef, sidebar => 1 }) %>"
        class="list-group-item border-end-0 d-inline-block"
        data-bs-parent="#sidebar"
@@ -2660,9 +2710,9 @@ window.IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
        class="list-group-item border-end-0 d-inline-block"
        data-bs-parent="#sidebar"
     ><i>No label</i></a>
-% for my $key (sort { fc($label_hierarchy->{$a}->text) cmp fc($label_hierarchy->{$b}->text) } keys $label_hierarchy->%*) {
-%= include( "label-hierarchy-level", label => $label_hierarchy->{ $key }, current => $current );
-% }
+        <div id="filterable-labels">
+%= include "filterable-labels", label_hierarchy => $label_hierarchy, current => $current
+        </div>
     </div>
 </div>
 
@@ -3146,6 +3196,7 @@ Asset: <%= $l %><br />
 %                       || fc($a) cmp fc($b)
 %                     } $all_labels->labels->@*) {
 %   use Mojo::Util 'xml_escape';
+%   $label_filter //= '';
 %   my $vis_html = $fuzzymatch ? $fuzzymatch->highlight( $label_filter, $label ) : xml_escape($label);
 %   my $name = "label-" . $idx++;
     <span class="edit-label dropdown-item">
