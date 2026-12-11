@@ -1563,14 +1563,18 @@ sub update_note_title( $c, $autosave=0 ) {
     }
 
     my $target = $c->url_for("/note/$fn");
-    warn "Redirecting to (new?) name '$fn'";
-    if( $c->is_htmx_request ) {
-        $c->htmx->res->replace_url($target);
-        display_note( $c, $note );
-
-    } else {
-        $c = $c->redirect_to($target);
-    }
+    #warn "Redirecting to (new?) name '$fn'";
+    #if( $c->is_htmx_request ) {
+    #    $c->htmx->res->replace_url($target);
+    #    display_note( $c, $note );
+    #
+    #} else {
+    # Manually simulate a 302 redirect here, since HTMX does not update
+    # window.location on a 302 redirect:
+        $c->htmx->res->location($target);
+        #$c = $c->redirect_to($target);
+        display_note($note);
+    #}
 }
 
 sub attach_file_impl( $session, $note, $file, $markdown ) {
@@ -2846,7 +2850,7 @@ Asset: <%= $l %><br />
 % if( $edit_field and $edit_field eq 'title' ) {
 %=include "edit-text", field_name => 'title', value => $note->title, class => 'title', field_properties => $field_properties->{title},
 % } else {
-%=include "display-text", field_name => 'title', value => $note->title, class => 'title', reload => 1
+%=include "display-text", field_name => 'title', value => $note->title, class => 'title'
 % }
 <form action="<%= url_for( $doc_url ) %>" method="POST"
     hx-post="<%= url_for( $doc_url ) %>"
